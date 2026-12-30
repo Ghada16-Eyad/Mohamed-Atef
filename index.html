@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لعبة الفرنساوي للأطفال</title>
+<meta name="claude:search" content="لعبة للأطفال لتعلم الأرقام من 0 إلى 10 وأيام الأسبوع بالفرنسية مع النطق. يضغط الطفل على البلالين ليسمع الكلمة ثم يلعب لعبة اسمع واختار ويجمع النجوم.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Bhaijaan+2:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dff3ff;--card:#fff;--ink:#17325c;--btn:#17325c;--on:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1d36;--card:#1b2e52;--ink:#eaf4ff;--btn:#ffd23f;--on:#17325c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1d36;--card:#1b2e52;--ink:#eaf4ff;--btn:#ffd23f;--on:#17325c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Baloo Bhaijaan 2',system-ui,sans-serif;text-align:center}
+main{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.7rem;margin:4px 0 12px}
+button{font:inherit;cursor:pointer;border:0;color:inherit}
+button:focus-visible{outline:4px solid #ff6b6b}
+.row{display:flex;gap:8px;margin-bottom:12px}
+.row button{flex:1;padding:8px;border-radius:99px;background:var(--card);font-weight:800}
+.row button[aria-pressed="true"]{background:var(--btn);color:var(--on)}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px}
+.b{color:#17325c;border-radius:50% 50% 48% 48%;min-height:105px;padding:8px 4px;box-shadow:inset -8px -8px 0 #0001;line-height:1.3}
+.b b{display:block;font-size:1.9rem}
+.b em{display:block;font-style:normal;font-size:.9rem}
+.b b:not(:empty){overflow-wrap:anywhere}
+.b span{display:block;direction:ltr;font-weight:800}
+.b.pop{transform:scale(1.12)}
+.opts .b b{font-size:2rem}
+#grid .b[style*="font-size"] b{font-size:1.15rem}
+#say{background:var(--btn);color:var(--on);font-size:1.5rem;font-weight:800;border-radius:24px;padding:16px 28px;margin:8px 0 16px}
+#msg{min-height:2.2em;font-size:1.3rem;font-weight:800}
+#note{font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+<h1>🎈 يلا نتكلم فرنساوي</h1>
+<div class="row" id="topics"><button data-t="n" aria-pressed="true">🔢 الأرقام</button><button data-t="d" aria-pressed="false">📅 أيام الأسبوع</button></div>
+<div class="row" id="modes"><button data-m="learn" aria-pressed="true">👂 اتعلم</button><button data-m="play" aria-pressed="false">⭐ العب</button></div>
+<div id="quiz" hidden><div id="stars"></div><button id="say">🔊 اسمع تاني</button></div>
+<div id="msg" aria-live="polite"></div>
+<div id="grid"></div>
+<p id="note"></p>
+</main>
+<script>
+const nums="zéro un deux trois quatre cinq six sept huit neuf dix".split(" ");
+const sayN="زيرو أَن دو تروا كاتر سانك سيس سيت ويت نوف ديس".split(" ");
+const sayD="لَندي ماردي ميركرودي جودي ڤوندرودي سامدي ديمانش".split(" ");
+const data={
+n:nums.map((f,i)=>({f,big:String(i),en:"zero one two three four five six seven eight nine ten".split(" ")[i],ar:sayN[i]})),
+d:[["lundi","Monday"],["mardi","Tuesday"],["mercredi","Wednesday"],["jeudi","Thursday"],["vendredi","Friday"],["samedi","Saturday"],["dimanche","Sunday"]].map(([f,a],i)=>({f,big:a,ar:sayD[i]}))
+};
+const colors=["#ff9b9b","#ffd23f","#8fe388","#9ad4ff","#d3b4ff","#ffb86b"];
+const $=id=>document.getElementById(id);
+let topic="n",mode="learn",answer,score=0,locked=false,timer;
+const synth=window.speechSynthesis;
+let voice;
+function loadVoice(){if(!synth)return;const v=synth.getVoices();voice=v.find(x=>/^fr[-_]FR/i.test(x.lang))||v.find(x=>/^fr/i.test(x.lang));
+$("note").textContent=v.length&&!voice?"مفيش صوت فرنساوي على الجهاز. ضيفي اللغة الفرنسية من إعدادات تحويل النص لكلام.":"علّي الصوت، ولو مش سامعة اقفلي الوضع الصامت."}
+if(synth){loadVoice();synth.onvoiceschanged=loadVoice}else $("note").textContent="المتصفح ده مش بيدعم النطق. افتحي اللعبة في Chrome أو Safari.";
+let current;
+function speak(t){const fail=()=>{$("note").textContent="الصوت مش شغال هنا. افتحي اللعبة في Chrome أو Safari بدل التطبيق."};
+if(!synth)return fail();if(synth.speaking||synth.pending)synth.cancel();synth.resume();
+current=new SpeechSynthesisUtterance(t);current.lang="fr-FR";if(voice)current.voice=voice;current.rate=.8;
+let ok=false;current.onstart=()=>{ok=true};current.onerror=e=>{if(e.error!=="canceled"&&e.error!=="interrupted")fail()};
+const u=current;synth.speak(u);setTimeout(()=>{if(!ok&&u===current)fail()},2500)}
+function balloon(item,i,showWord){const b=document.createElement("button");b.className="b";b.style.background=colors[i%colors.length];if(topic==="d")b.style.fontSize=".75rem";b.innerHTML="<b>"+item.big+"</b>"+(showWord?"<span lang='fr'>"+item.f+"</span>"+(item.en?"<em>"+item.en+"</em>":"")+"<small>"+item.ar+"</small>":"");return b}
+const mix=a=>a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(p=>p[1]);
+function render(){
+clearTimeout(timer);locked=false;$("msg").textContent="";$("grid").innerHTML="";$("grid").className="";
+$("quiz").hidden=mode!=="play";
+if(mode==="learn"){data[topic].forEach((it,i)=>{const b=balloon(it,i,true);b.onclick=()=>{speak(it.f);b.classList.add("pop");setTimeout(()=>b.classList.remove("pop"),300)};$("grid").append(b)});return}
+$("grid").className="opts";
+$("stars").textContent="⭐ "+score;
+const prev=answer&&answer.f;
+answer=mix(data[topic].filter(x=>x.f!==prev))[0];
+const opts=mix([answer,...mix(data[topic].filter(x=>x!==answer)).slice(0,5)]);
+opts.forEach((it,i)=>{const b=balloon(it,i,false);b.onclick=()=>{
+if(locked)return;
+if(it===answer){locked=true;score++;$("stars").textContent="⭐ "+score;$("msg").textContent="🎉 Bravo! برافو";speak("Bravo ! "+it.f);timer=setTimeout(()=>{render();speak(answer.f)},2200)}
+else{$("msg").textContent="🙂 جرّب تاني";b.style.opacity=.35;speak(answer.f)}};$("grid").append(b)})}
+function pick(row,el){[...$(row).children].forEach(c=>c.setAttribute("aria-pressed",c===el))}
+$("topics").onclick=e=>{const b=e.target.closest("button");if(!b)return;topic=b.dataset.t;answer=null;pick("topics",b);render();if(mode==="play")speak(answer.f)};
+$("modes").onclick=e=>{const b=e.target.closest("button");if(!b)return;mode=b.dataset.m;pick("modes",b);render();if(mode==="play")speak(answer.f)};
+$("say").onclick=()=>speak(answer.f);
+render();
+</script>
+</body>
+</html>
